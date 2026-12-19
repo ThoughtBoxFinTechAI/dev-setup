@@ -183,6 +183,9 @@ func (m *Model) addLog(line string) {
 func (m *Model) updateKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+c", "q":
+		if m.phase == phaseIdle {
+			m.cancelled = true
+		}
 		if m.cancel != nil && m.phase == phaseRunning {
 			m.cancel()
 			m.cancelled = true
@@ -288,12 +291,12 @@ func (m *Model) updateModal(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // ---- view
 
 var (
-	cBorder = lipgloss.AdaptiveColor{Light: "#5f6b7a", Dark: "#7f8c9b"}
-	cAccent = lipgloss.AdaptiveColor{Light: "#0b6bcb", Dark: "#5cb3ff"}
+	cBorder = lipgloss.AdaptiveColor{Light: "#5f6b7a", Dark: "#536887"}
+	cAccent = lipgloss.AdaptiveColor{Light: "#0b6bcb", Dark: "#56E1C2"}
 	cOK     = lipgloss.AdaptiveColor{Light: "#1a7f37", Dark: "#56d364"}
 	cBad    = lipgloss.AdaptiveColor{Light: "#cf222e", Dark: "#ff7b72"}
 	cWarn   = lipgloss.AdaptiveColor{Light: "#9a6700", Dark: "#e3b341"}
-	cDim    = lipgloss.AdaptiveColor{Light: "#6e7781", Dark: "#8b949e"}
+	cDim    = lipgloss.AdaptiveColor{Light: "#6e7781", Dark: "#99ADCB"}
 )
 
 func panel(title string, w, h int, body string, focused bool) string {

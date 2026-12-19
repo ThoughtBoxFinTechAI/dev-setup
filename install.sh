@@ -94,15 +94,15 @@ main() {
   fi
   case "$mode" in
     accounts) export TB_SKIP_STANDARDS=1 TB_AGENTS=portable ;;
-    full|standards|disable) ;;
+    full|standards|disable|remove|gita|figma) ;;
     *) echo 'Invalid TB_SETUP_MODE' >&2; return 1 ;;
   esac
   export TB_AGENTS="${TB_AGENTS:-claude,codex}"
   case "$TB_AGENTS" in
-    claude|claude,codex|codex,claude|codex|portable) ;;
+    claude|claude,codex|codex,claude|codex|portable|claude,portable|codex,portable|claude,codex,portable) ;;
     *) echo "Unknown TB_AGENTS. Choose claude,codex, claude, codex or portable." >&2; return 1 ;;
   esac
-  if [ "$mode" = standards ] || [ "$mode" = disable ]; then
+  if [ "$mode" = standards ] || [ "$mode" = disable ] || [ "$mode" = remove ]; then
     [ -d "$standards/.git" ] || { echo 'Run full setup first.' >&2; return 1; }
     local origin
     origin=$(git -C "$standards" remote get-url origin)
@@ -123,6 +123,11 @@ main() {
     git -C "$standards" merge-base --is-ancestor HEAD FETCH_HEAD || { echo 'Review local standards commits first.' >&2; return 1; }
     git -C "$standards" merge --quiet --ff-only FETCH_HEAD
     [ -f "$standards/tools/updates.py" ] || { echo 'Standards checkout needs the current installer.' >&2; return 1; }
+    if [ "$mode" = remove ]; then
+      [ -f "$standards/tools/maintenance.py" ] || return 1
+      bash "$standards/setup.sh" --uninstall "$TB_AGENTS"
+      return
+    fi
     bash "$standards/setup.sh" --apply-current --agents "$TB_AGENTS"
     return
   fi
@@ -156,6 +161,12 @@ main() {
     *) fail "Unsupported system $(uname -s). On Windows, use install.ps1." ;;
   esac
 
+  if [ "$mode" = figma ]; then
+    [ "$os" = macos ] || fail "Figma Bridge requires macOS or Windows."
+    install_figma_bridge
+    return
+  fi
+
   # ---- 1. Gita ----
   say "Gita"
   local gita="$GITA_CLI" st
@@ -183,6 +194,7 @@ main() {
   fi
   fix_rc_path
   check_other_gita
+  if [ "$mode" = gita ]; then return 0; fi
 
   # ---- 2. The onboarding file ----
   local file="$TB_TMP/thoughtbox-onboarding.json"

@@ -2,7 +2,7 @@
 // install.ps1) download it, check its pinned SHA-256 and run it when there is a real
 // terminal; otherwise they run the plain script.
 //
-//	tb-setup [--dry-run] <onboarding-file>
+//	tb-setup [--dry-run] [onboarding-file]
 //
 // Exit codes: 0 finished, 1 the setup stopped with a problem, 2 wrong usage,
 // 3 no terminal (the caller should use the plain script), 130 stopped by the person.
@@ -18,6 +18,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
+	"github.com/ThoughtBoxFinTechAI/dev-setup/tui/internal/desk"
 	"github.com/ThoughtBoxFinTechAI/dev-setup/tui/internal/gita"
 	"github.com/ThoughtBoxFinTechAI/dev-setup/tui/internal/setup"
 	"github.com/ThoughtBoxFinTechAI/dev-setup/tui/internal/state"
@@ -39,7 +40,7 @@ func run() int {
 	dry := flag.Bool("dry-run", os.Getenv("TB_DRY_RUN") == "1", "show what would change, change nothing")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: tb-setup [--dry-run] <onboarding-file>")
+		fmt.Fprintln(os.Stderr, "Usage: tb-setup [--dry-run] [onboarding-file]")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -47,7 +48,7 @@ func run() int {
 		fmt.Println("tb-setup " + version)
 		return 0
 	}
-	if flag.NArg() != 1 {
+	if flag.NArg() > 1 {
 		flag.Usage()
 		return exitUsage
 	}
@@ -56,6 +57,9 @@ func run() int {
 		return exitNoTerminal
 	}
 
+	if flag.NArg() == 0 {
+		return desk.Run(version, *dry)
+	}
 	file, err := setup.Load(flag.Arg(0))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tb-setup:", err)
@@ -93,17 +97,18 @@ func run() int {
 		}
 	}
 	m := ui.New(ui.Config{
-		Driver:   drv,
-		File:     file,
-		FilePath: recipe,
-		Store:    store,
-		Home:     home,
-		Dry:      *dry,
-		Name:     strings.TrimSpace(os.Getenv("TB_NAME")),
-		Emails:   emails,
-		Now:      time.Now,
-		Client:   tokens.NewClient(),
-		APIURL:   "https://api.github.com/user",
+		Driver:       drv,
+		AccountsOnly: os.Getenv("TB_SETUP_MODE") == "accounts",
+		File:         file,
+		FilePath:     recipe,
+		Store:        store,
+		Home:         home,
+		Dry:          *dry,
+		Name:         strings.TrimSpace(os.Getenv("TB_NAME")),
+		Emails:       emails,
+		Now:          time.Now,
+		Client:       tokens.NewClient(),
+		APIURL:       "https://api.github.com/user",
 	})
 	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, err := p.Run(); err != nil {

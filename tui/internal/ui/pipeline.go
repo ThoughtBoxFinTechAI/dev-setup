@@ -17,17 +17,18 @@ import (
 
 // Config is everything the TUI needs from outside.
 type Config struct {
-	Driver   gita.Driver
-	File     *setup.File
-	FilePath string
-	Store    state.Store
-	Home     string
-	Dry      bool
-	Name     string            // from TB_NAME, may be empty
-	Emails   map[string]string // account id -> email, from TB_EMAIL_*, may be empty
-	Now      func() time.Time
-	Client   *http.Client
-	APIURL   string // https://api.github.com/user
+	Driver       gita.Driver
+	File         *setup.File
+	FilePath     string
+	Store        state.Store
+	Home         string
+	AccountsOnly bool
+	Dry          bool
+	Name         string            // from TB_NAME, may be empty
+	Emails       map[string]string // account id -> email, from TB_EMAIL_*, may be empty
+	Now          func() time.Time
+	Client       *http.Client
+	APIURL       string // https://api.github.com/user
 }
 
 type stepStatus int
@@ -197,6 +198,9 @@ func (p *pipeline) run(ctx context.Context) (ok bool) {
 		}
 	}
 
+	if p.cfg.AccountsOnly {
+		return true
+	}
 	// Tools and repositories: the full onboarding run
 	ti := 2 + len(f.Accounts)
 	p.step(ti, stepRunning, "")

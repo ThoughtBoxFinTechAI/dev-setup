@@ -93,9 +93,9 @@ func (f *File) Account(id string) (Account, bool) {
 func AgentRecipe(path, agents string) (string, func(), error) {
 	noop := func() {}
 	switch agents {
-	case "", "claude", "claude,codex", "codex,claude":
+	case "", "claude", "claude,codex", "codex,claude", "claude,portable", "claude,codex,portable":
 		return path, noop, nil
-	case "codex", "portable":
+	case "codex", "portable", "codex,portable":
 	default:
 		return "", noop, fmt.Errorf("unsupported TB_AGENTS selection")
 	}

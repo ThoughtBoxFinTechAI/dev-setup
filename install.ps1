@@ -738,12 +738,12 @@ function Install-ThoughtBoxDevSetup {
     }
   }
   if ($mode -eq 'accounts') { $env:TB_SKIP_STANDARDS = '1'; $env:TB_AGENTS = 'portable' }
-  if ($mode -notin @('accounts','standards','disable','full')) { throw 'Invalid TB_SETUP_MODE' }
+  if ($mode -notin @('accounts','standards','disable','full','remove','gita','figma')) { throw 'Invalid TB_SETUP_MODE' }
   if (!$env:TB_AGENTS) { $env:TB_AGENTS = 'claude,codex' }
-  if ($env:TB_AGENTS -cnotin @('claude,codex','codex,claude','claude','codex','portable')) {
+  if ($env:TB_AGENTS -cnotin @('claude,codex','codex,claude','claude','codex','portable','claude,portable','codex,portable','claude,codex,portable')) {
     throw 'Invalid TB_AGENTS. Choose claude,codex, claude, codex or portable.'
   }
-  if ($mode -in @('standards','disable')) {
+  if ($mode -in @('standards','disable','remove')) {
     if (!(Test-Path (Join-Path $standards '.git'))) { throw 'Run full setup first.' }
     $origin = git -C $standards remote get-url origin
     if ($LASTEXITCODE -or $origin -notmatch '^(https://([^/@]+@)?|git@|ssh://git@)github\.com[:/]ThoughtBoxFinTechAI/claude-standards(\.git)?/?$') {
@@ -765,7 +765,12 @@ function Install-ThoughtBoxDevSetup {
       if ($LASTEXITCODE) { throw 'Review local standards commits first.' }
       git -C $standards merge --quiet --ff-only FETCH_HEAD
       if ($LASTEXITCODE -or !(Test-Path $updater)) { throw 'Standards checkout needs the current installer.' }
-      & $launcher --apply-current --agents $env:TB_AGENTS
+      if ($mode -eq 'remove') {
+        if (!(Test-Path (Join-Path $standards 'tools/maintenance.py'))) { throw 'Update the standards installer first.' }
+        & $launcher --uninstall $env:TB_AGENTS
+      } else {
+        & $launcher --apply-current --agents $env:TB_AGENTS
+      }
     }
     if ($LASTEXITCODE) { throw 'Standards setup failed.' }
     return
@@ -784,9 +789,11 @@ function Install-ThoughtBoxDevSetup {
     $S.Tmp = Join-Path ([IO.Path]::GetTempPath()) ('tb-gita-' + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $S.Tmp | Out-Null
 
+    if ($mode -eq 'figma') { Install-FigmaBridge; return }
     $gita = Use-Gita
     Set-GitaFirstInUserPath
     Find-OtherGita
+    if ($mode -eq 'gita') { return }
     Update-SessionPath
     if ($withClaude) { Add-ClaudeBinToPath }
     $file = Get-OnboardingFile

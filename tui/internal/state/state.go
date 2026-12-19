@@ -105,12 +105,18 @@ type Update struct {
 // UpdateInfo reads the update state. home is the user's home folder.
 func (s Store) UpdateInfo(home string) Update {
 	var u Update
+	if _, err := os.Stat(filepath.Join(s.Dir, "updates", "config.json")); err == nil {
+		u.Scheduled = true
+	}
+	if st, err := os.Stat(filepath.Join(s.Dir, "updates", "last-check")); err == nil {
+		u.LastRun = st.ModTime()
+	}
 	for _, name := range []string{"auto-update.sh", "auto-update.ps1"} {
 		if _, err := os.Stat(filepath.Join(s.Dir, name)); err == nil {
 			u.Scheduled = true
 		}
 	}
-	if st, err := os.Stat(filepath.Join(home, ".thoughtbox-update.log")); err == nil {
+	if st, err := os.Stat(filepath.Join(home, ".thoughtbox-update.log")); err == nil && u.LastRun.IsZero() {
 		u.LastRun = st.ModTime()
 	}
 	if _, err := os.Stat(filepath.Join(s.Dir, "update.lock")); err == nil {
