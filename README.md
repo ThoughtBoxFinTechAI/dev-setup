@@ -12,28 +12,33 @@ irm https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/install
 curl -fsSL https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/install.sh | bash
 ```
 
-Full setup asks for your name, your **@thoughtbox.io** email and your **@thoughtbox.one**
-email, and you'll sign in to GitHub twice: once per account. The rest is automatic. Run
-it again any time: every step checks what is already there, keeps what works, and
-repairs what is broken.
+## Full-screen developer dashboard
 
-Macs need Apple silicon (M1 or later): the Gita command isn't built for Intel Macs yet.
-Linux needs x86_64 or arm64 (arm64 once the pinned Gita release includes an arm64 Linux
-build). Windows needs Windows 10 or later.
+On an interactive terminal the installer verifies and opens the [dashboard release](https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/tag/tui-v0.3.0). The dashboard reads your local installation before you choose what to change. A new machine starts with **Set up this machine**. Existing installations show **Update everything** and **Select components**. The account wizard handles missing GitHub profiles and sign-in.
 
-## Agent selection and upgrades
+Use the arrow keys to navigate, Enter to open a page or review a plan, Space to select components, Esc to go back and Q to quit. The number keys jump directly to a page. Larger terminals show a navigation rail and status cards. The dashboard fits 54 × 20 and the account wizard needs 80 × 24.
+
+| Page | What you can do |
+| --- | --- |
+| 1 Overview | See local versions and integration status, check GitHub or update installed tools |
+| 2 Components | Choose Claude Code guidance, Codex guidance, portable skills, Gita, daily updates and Figma Bridge where supported |
+| 3 Daily updates | See the last and next checks, enable, rebuild or disable the job |
+| 4 Accounts | Check Gita profiles and connect missing accounts or repair sign-in |
+| 5 Diagnostics | Review local issues and repair managed guidelines, skills and recognized legacy hooks |
+| 6 History | Review dated results and standards revisions, including failed checks |
+| 7 Uninstall | Remove managed agent integrations, disable the job or disconnect the managed Figma bridge after explicit confirmation |
+
+Uninstall keeps your source checkouts, personal guidance, edited skills, Gita accounts, credentials and independently installed applications. Disconnecting Figma moves the managed bridge folder to a dated backup. Claude Code and Codex sign-in remain separate. Codex guidance does not install the Codex application.
 
 ### Returning developers
 
-Run the same command above. With an existing `~/claude-standards` clone, press Enter to **update standards only**. This fetches the latest installer from the company's main branch before running it. It skips Gita setup, account sign-ins and Figma. A dirty checkout, a different branch or unpublished commits stop the update and preserve local work.
+Run the same command at the top of this page. Choose **Components** to update only selected agents. Review the proposed actions and daily schedule before applying. The installer upgrades a clean standards checkout on main before applying changes. Local edits and diverging commits are preserved. Pull application branches separately for tracked instructions and hook changes. Restart agent sessions to load new guidance.
 
-Choose Claude Code and Codex together, either one alone, or portable guidance. Accept daily updates to keep just those integrations current. Restart open agent sessions after setup. Pull project changes separately to get tracked guidance and hook removals.
-
-The other menu choices run full onboarding, configure only Gita and accounts, turn off daily updates, or exit. A new machine starts with the full onboarding and accounts-only choices.
+The verified executable is cached at `~/.thoughtbox/bin/tb-setup` (`tb-setup.exe` on Windows). Run it directly to reopen the dashboard. Set `TB_TUI=0` to use the plain menu. If the binary cannot be downloaded or verified, the installer falls back to the plain flow. Standard scripted invocations remain noninteractive with respect to component selection.
 
 ### Daily updates
 
-The installer schedules a per-user check at 10 AM local time with a systemd user timer on Linux, a LaunchAgent on macOS or Task Scheduler on Windows. A missed check can run later. Only one scheduled check runs per local date, including failed checks. No changes are applied when the installed revision is current. The job leaves application checkouts, Gita, Figma and account settings alone. Keep the standards checkout available and GitHub authentication working. See `~/.thoughtbox/updates/last-run.log` for the last background result.
+The installer schedules a per-user check at 10 AM local time with a systemd user timer on Linux, a LaunchAgent on macOS or Task Scheduler on Windows. Missed checks can run later. One scheduled check runs per local date. It updates selected standards and refreshes an existing managed dashboard when the published checksum changes. It leaves application checkouts, Gita, Figma and account settings alone. Keep the standards checkout available and GitHub authentication working. See `~/.thoughtbox/updates/last-run.log` for the last background result.
 
 ### Unattended installation
 
@@ -268,3 +273,10 @@ script. To move to release `X.Y.Z` of `gethopp/figma-mcp-bridge`:
 
 This repo is public so the one-line command works without signing in. It must never
 hold secrets, tokens or webhook URLs.
+
+
+## Building and testing the dashboard
+
+Run `bash scripts/build-dashboard.sh /tmp/tb-setup` from this checkout. The build embeds the installer scripts and account recipe in a temporary staging tree. Run `TB_TUI_DEMO=1 /tmp/tb-setup` for a simulated session. From `tui/`, run `go vet ./...` and `go test -race ./...` for layout, migration planning, account and action tests.
+
+To publish a new dashboard, push a reviewed `tui-vX.Y.Z` tag. Verify GitHub's release digests against SHA256SUMS. Update the version and five hashes in these launchers and the same manifest in `claude-standards/tools/dashboard.json`. Rebuild when embedded installer logic or pinned tool versions change.

@@ -706,6 +706,48 @@ function Install-ThoughtBoxDevSetup {
 
   # ------------------------------------------------------------ run
 
+  if ($Interactive -and ![Console]::IsOutputRedirected -and !$Dry -and !$env:CI -and
+      !$env:TB_SETUP_MODE -and !$env:TB_AGENTS -and $env:TB_TUI -ne '0' -and
+      $env:TB_SKIP_STANDARDS -ne '1' -and [Environment]::Is64BitOperatingSystem) {
+    $dashboardVersion = '0.3.0'
+    $expected = 'e402a34b69e70b94ac8c30541f9c2fca1c77b2dd0584e2818b9bcfa900928c84'
+    $dir = Join-Path $HOME '.thoughtbox/bin'
+    $binary = Join-Path $dir 'tb-setup.exe'
+    $tempBinary = Join-Path $dir ('.dashboard-' + [guid]::NewGuid() + '.exe')
+    $ready = $false
+    try {
+      $marker = Join-Path $dir 'tb-setup.sha256'
+      foreach ($path in @($dir,$binary,$marker)) {
+        if ((Test-Path -LiteralPath $path) -and ((Get-Item -Force -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+          throw 'Preserving linked dashboard files.'
+        }
+      }
+      if ((Test-Path -LiteralPath $binary) -and (Get-Sha256 $binary) -ne $expected -and
+          (!(Test-Path -LiteralPath $marker) -or [IO.File]::ReadAllText($marker).Trim() -ne (Get-Sha256 $binary))) {
+        throw 'Preserving a locally modified dashboard.'
+      }
+      if (!(Test-Path -LiteralPath $binary) -or (Get-Sha256 $binary) -ne $expected) {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        Note "Getting the ThoughtBox dashboard $dashboardVersion..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $url = "https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/download/tui-v$dashboardVersion/tb-setup-windows-amd64.exe"
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $tempBinary -TimeoutSec 90
+        if ((Get-Sha256 $tempBinary) -ne $expected) { throw 'Dashboard checksum mismatch.' }
+        Move-Item -LiteralPath $tempBinary -Destination $binary -Force
+      }
+      [IO.File]::WriteAllText((Join-Path $dir 'tb-setup.sha256'), $expected, [Text.Encoding]::ASCII)
+      $ready = $true
+    } catch {
+      Warn "Dashboard unavailable. Using plain setup. $($_.Exception.Message)"
+    } finally {
+      if (Test-Path -LiteralPath $tempBinary) { Remove-Item -LiteralPath $tempBinary -Force }
+    }
+    if ($ready) {
+      & $binary
+      if ($LASTEXITCODE -ne 3) { $script:TbSetupExit = $LASTEXITCODE; return }
+    }
+  }
+
   $standards = Join-Path $HOME 'claude-standards'
   $mode = if ($env:TB_SETUP_MODE) { $env:TB_SETUP_MODE } else { 'full' }
   if ($Interactive -and !$Dry -and !$env:TB_SETUP_MODE -and !$env:TB_AGENTS -and

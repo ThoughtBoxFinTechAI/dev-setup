@@ -61,6 +61,16 @@ main() {
   local TTY=${TB_TTY:-/dev/tty}   # TB_TTY: a file to read answers from (testing)
   if ! { : <"$TTY"; } 2>/dev/null; then TTY=/dev/null; fi
 
+  # Keep noninteractive and explicitly selected runs on the script path.
+  if [ "${TB_TUI:-1}" != 0 ] && [ -t 1 ] && [ "$TTY" = /dev/tty ] &&
+     [ -z "${TB_SETUP_MODE:-}${TB_AGENTS:-}${CI:-}" ] && [ "${TB_SKIP_STANDARDS:-0}" != 1 ] &&
+     [ "$DRY" != 1 ] && [ "${TERM:-}" != dumb ]; then
+    local dashboard_rc=0
+    run_dashboard <"$TTY" || dashboard_rc=$?
+    if [ "$dashboard_rc" != 3 ]; then return "$dashboard_rc"; fi
+    warn "Dashboard unavailable. Using the plain setup menu."
+  fi
+
   local standards="$HOME/claude-standards" mode="${TB_SETUP_MODE:-full}" selection answer
   if [ "$TTY" != /dev/null ] && [ -z "${TB_SETUP_MODE:-}" ] && [ -z "${TB_AGENTS:-}" ] &&
      [ "$DRY" != 1 ] && [ "${TB_SKIP_STANDARDS:-0}" != 1 ] && [ -z "${CI:-}" ]; then
@@ -264,6 +274,39 @@ main() {
     fi
   fi
   return 0
+}
+
+# Releases include their own installer and account recipe. Verify both downloads
+# and the cached executable before launch, including when invoked through curl.
+run_dashboard() {
+  local version="0.3.0" asset expected tmp
+  local dir="$HOME/.thoughtbox/bin" binary="$HOME/.thoughtbox/bin/tb-setup"
+  case "$(uname -s)-$(uname -m)" in
+    Linux-x86_64) asset=linux-amd64; expected=cd171ba328123bfdc1f3274e2017186fb13a6265ff36cf680496f54e31552850 ;;
+    Linux-aarch64|Linux-arm64) asset=linux-arm64; expected=9d29af941d81a63ab925157282fcac594949a93ddee0726b81c7a7d3f755bdf4 ;;
+    Darwin-arm64) asset=darwin-arm64; expected=9d1886ff11a067d5c8118dedddb1edff5cbe13fce09ccf34eb6f6facc77dfe44 ;;
+    Darwin-x86_64) asset=darwin-amd64; expected=a07432ec1c9b67641f2b5d8edb81d5211558487555031c08d0bec4f984bd69a3 ;;
+    *) return 3 ;;
+  esac
+  if [ -L "$dir" ] || [ -L "$binary" ] || [ -L "$dir/tb-setup.sha256" ]; then return 3; fi
+  if [ -f "$binary" ] && [ "$(sha256_of "$binary")" != "$expected" ] &&
+     { [ ! -f "$dir/tb-setup.sha256" ] || [ "$(cat "$dir/tb-setup.sha256")" != "$(sha256_of "$binary")" ]; }; then
+    warn "Keeping a locally modified dashboard."
+    return 3
+  fi
+  if [ ! -x "$binary" ] || [ "$(sha256_of "$binary")" != "$expected" ]; then
+    mkdir -p "$dir" || return 3
+    tmp=$(mktemp "$dir/.dashboard.XXXXXX") || return 3
+    note "Getting the ThoughtBox dashboard $version…"
+    if ! curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 90 --retry 1 \
+         "https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/download/tui-v$version/tb-setup-$asset" -o "$tmp" ||
+       [ "$(sha256_of "$tmp")" != "$expected" ]; then
+      rm -f "$tmp"; return 3
+    fi
+    chmod 700 "$tmp" && mv -f "$tmp" "$binary" || return 3
+  fi
+  printf '%s\n' "$expected" > "$dir/tb-setup.sha256" || return 3
+  "$binary"
 }
 
 # ---------------------------------------------------------------- output
