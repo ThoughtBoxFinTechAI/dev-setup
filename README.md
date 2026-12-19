@@ -44,11 +44,13 @@ If preparation fails, the original stays in place. If switching folders fails, t
 
 ### Daily updates
 
+Selecting one agent only changes that agent’s daily setting. Leave **Daily updates** checked to add the selected agents. Uncheck it to stop daily updates for those agents. Other scheduled agents stay on the list. Review shows the resulting schedule. To stop the entire job, use **Dashboard → Daily updates → Disable daily updates**.
+
 The installer schedules a per-user check at 10 AM local time with a systemd user timer on Linux, a LaunchAgent on macOS or Task Scheduler on Windows. Missed checks can run later. One scheduled check runs per local date. It updates selected standards and refreshes an existing managed dashboard when the published checksum changes. It leaves application checkouts, Gita, Figma and account settings alone. Keep the standards checkout available and GitHub authentication working. See `~/.thoughtbox/updates/last-run.log` for the last background result.
 
 ### Unattended installation
 
-Use `TB_SETUP_MODE=standards` for a quick upgrade, `full` for normal onboarding, `accounts` for Gita and accounts, or `disable` to remove the daily job. Setting this mode or `TB_AGENTS` skips the selection menu. Set `TB_AUTO_UPDATE=on` or `off` to enable or disable the job during setup. Unattended runs keep the existing schedule by default.
+Use `TB_SETUP_MODE=standards` for a quick upgrade, `full` for normal onboarding, `accounts` for Gita and accounts, or `disable` to remove the daily job. Setting this mode or `TB_AGENTS` skips the selection menu. Set `TB_AUTO_UPDATE=on` to add the selected agents or `off` to remove them from the schedule. The default `keep` adds selected agents only when a schedule already exists. Use `TB_SETUP_MODE=disable` to stop all daily updates.
 
 The default sets up Claude Code and prepares Codex instructions and eight skills. Codex itself and account sign-in are separate. For Codex alone, use `TB_AGENTS=codex bash install.sh` in a checkout, or set `$env:TB_AGENTS = 'codex'` before the Windows installer. Choose `portable` for shared Agent Skills or `claude` for Claude only. The same selection applies to the TUI. Codex and portable modes omit Claude installation, Claude integration and the Figma prompt.
 

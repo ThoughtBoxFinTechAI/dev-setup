@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
@@ -34,6 +35,30 @@ type plan struct {
 	cancel   context.CancelFunc
 }
 
+// Selection scopes this setup run. Only an explicit disable clears the job.
+func (p plan) dailyAgents(existing []string) []string {
+	active := slices.Clone(existing)
+	for _, t := range p.tasks {
+		if t.mode == "disable" {
+			return nil
+		}
+		if t.mode != "remove" && t.mode != "standards" && t.mode != "full" {
+			continue
+		}
+		if t.schedule == "keep" && len(active) == 0 {
+			continue
+		}
+		for _, agent := range strings.Split(t.agents, ",") {
+			if t.mode == "remove" || t.schedule == "off" {
+				active = slices.DeleteFunc(active, func(k string) bool { return k == agent })
+			} else if !slices.Contains(active, agent) {
+				active = append(active, agent)
+			}
+		}
+	}
+	slices.Sort(active)
+	return active
+}
 func (p *plan) running() bool          { return p.at < len(p.tasks) }
 func (p *plan) add(label, mode string) { p.tasks = append(p.tasks, task{label, mode, "", "keep"}) }
 func (m *model) build(mode string) plan {
@@ -95,8 +120,6 @@ func (m *model) build(mode string) plan {
 			schedule = "off"
 		}
 		p.tasks = append(p.tasks, task{label + " · " + agents, action, agents, schedule})
-	} else if m.guided && !m.selected["daily"] && s.scheduled {
-		p.add("Disable daily updates", "disable")
 	} else if m.selected["daily"] && !s.scheduled {
 		return plan{}
 	}

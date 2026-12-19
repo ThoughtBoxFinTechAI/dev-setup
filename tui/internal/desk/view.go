@@ -265,6 +265,9 @@ func (m *model) View() string {
 		}
 		y := 7 + len(m.plan.tasks)
 		if m.confirm {
+			daily := strings.Join(m.plan.dailyAgents(s.agents), ", ")
+			text(y, "Daily updates after setup: "+fallback(daily, "Off"), blue)
+			y++
 			text(y, "Personal guidance and custom hooks stay in place.", muted)
 			for _, t := range m.plan.tasks {
 				if s.dirty && (t.mode == "full" || t.mode == "standards") {
@@ -427,7 +430,7 @@ func (m *model) View() string {
 			if m.page == 1 {
 				text(y+len(m.keys())+1, "Agent selections include the shared standards.", muted)
 				if y+len(m.keys())+2 < h-4 {
-					text(y+len(m.keys())+2, "Daily checks follow the selected agents.", muted)
+					text(y+len(m.keys())+2, "Other agents keep their daily updates.", muted)
 				}
 			} else if len(m.keys()) == 0 {
 				text(8, "No managed integrations found.", muted)

@@ -184,3 +184,32 @@ func TestGuidedDependencies(t *testing.T) {
 		t.Fatal("stale dependencies")
 	}
 }
+
+func TestPartialSetupScheduleReview(t *testing.T) {
+	m := fixture(t)
+	m.guide()
+	m.selected["codex"] = false
+	key(m, "enter")
+	if !strings.Contains(m.View(), "Daily updates after setup: claude, codex") {
+		t.Fatal(m.View())
+	}
+	key(m, "esc")
+	m.selected["daily"] = false
+	key(m, "enter")
+	if m.plan.tasks[0].schedule != "off" || !strings.Contains(m.View(), "Daily updates after setup: codex") {
+		t.Fatal(m.View())
+	}
+	key(m, "esc")
+	m.selected["claude"] = false
+	m.selected["gita"] = true
+	p := m.build("choose")
+	if len(p.tasks) != 1 || p.tasks[0].mode != "gita" {
+		t.Fatal(p)
+	}
+	if len(m.build("disable").dailyAgents(m.data.agents)) != 0 {
+		t.Fatal("whole-job disable")
+	}
+	if strings.Join(m.data.agents, ",") != "claude,codex" {
+		t.Fatal("review mutated saved agents")
+	}
+}
