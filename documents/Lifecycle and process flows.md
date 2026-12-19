@@ -39,7 +39,7 @@ flowchart LR
   subgraph GH["GitHub"]
     DS["dev-setup<br/>(public)<br/>install.sh, install.ps1,<br/>thoughtbox-onboarding.json"]
     GITA["naseebnaushad/gita<br/>(open source)<br/>releases: zip / tar.gz,<br/>SHA256SUMS"]
-    CS["claude-standards<br/>(private, ThoughtBoxFinTechAI)<br/>rules, plugin, gita/*.json,<br/>setup.sh / setup.ps1"]
+    CS["claude-standards<br/>(private, ThoughtBoxFinTechAI)<br/>rules, plugin, gita/*.json,<br/>onboard-agents.sh / onboard-agents.ps1"]
   end
   DEV["Developer machine"]
   DEV -->|"1. one-line command downloads<br/>the script from dev-setup main"| DS
@@ -129,7 +129,7 @@ flowchart TD
     G3 --> G4["Profiles: ThoughtBox, ThoughtBox AI"]
     G4 --> G5["signIn one"] --> G6["repo: claude-standards"]
     G6 --> G7["companyFile x2"] --> G8["signIn io"]
-    G8 --> G9["repoScript: setup.sh / setup.ps1"]
+    G8 --> G9["repoScript: onboard-agents.sh / onboard-agents.ps1"]
     G9 --> G10["claudeCode"] --> G11["doctor + summary"]
   end
   F --> G1
@@ -263,7 +263,7 @@ flowchart LR
   GITA -->|"managed includeIf block"| GC
   GITA -->|"sign-in tokens"| T
   GITA -->|"clone"| CSD
-  CSD -->|"setup.sh / setup.ps1"| CL
+  CSD -->|"onboard-agents.sh / onboard-agents.ps1"| CL
   GITA -->|"Claude Code's installer"| CB
   SCRIPT -->|"Windows: folder on PATH"| CB
 ```

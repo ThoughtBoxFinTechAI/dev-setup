@@ -25,7 +25,7 @@ build). Windows needs Windows 10 or later.
 
 The default sets up Claude Code and prepares Codex instructions and eight skills. Codex itself and account sign-in are separate. For Codex alone, use `TB_AGENTS=codex bash install.sh` in a checkout, or set `$env:TB_AGENTS = 'codex'` before the Windows installer. Choose `portable` for shared Agent Skills or `claude` for Claude only. The same selection applies to the TUI. Codex and portable modes omit Claude installation, Claude integration and the Figma prompt.
 
-Rerun setup to upgrade and restart sessions. The standards step uses Python 3.9+ (Windows can bootstrap via winget). It preserves personal guidance, updates selected agents and deactivates recognizable company hooks in local company checkouts. Set `TB_PROJECT_ROOTS` for nonstandard project locations. Review any migration warnings. Tracked files are migrated separately by maintainers. See the [upgrade guide](https://github.com/ThoughtBoxFinTechAI/claude-standards/blob/main/documents/Lifecycle%20and%20process%20flows.md). No company prompt scanner, admin key or runtime guard is installed.
+Rerun setup to upgrade and restart sessions. The standards step uses Python 3.9+ (Windows can use a temporary checksum-verified runtime). It preserves personal guidance, updates selected agents and deactivates recognizable company hooks in local company checkouts. Set `TB_PROJECT_ROOTS` for nonstandard project locations. Review any migration warnings. Tracked files are migrated separately by maintainers. See the [upgrade guide](https://github.com/ThoughtBoxFinTechAI/claude-standards/blob/main/documents/Lifecycle%20and%20process%20flows.md). No company prompt scanner, admin key or runtime guard is installed.
 
 ## How it works
 
