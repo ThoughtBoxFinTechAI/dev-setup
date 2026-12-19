@@ -279,13 +279,13 @@ main() {
 # Releases include their own installer and account recipe. Verify both downloads
 # and the cached executable before launch, including when invoked through curl.
 run_dashboard() {
-  local version="0.3.1" asset expected tmp
+  local version="0.4.0" asset expected tmp
   local dir="$HOME/.thoughtbox/bin" binary="$HOME/.thoughtbox/bin/tb-setup"
   case "$(uname -s)-$(uname -m)" in
-    Linux-x86_64) asset=linux-amd64; expected=a41531a0956e725aaa88da318d67256eeeb89f0e8222713012c47503a54612af ;;
-    Linux-aarch64|Linux-arm64) asset=linux-arm64; expected=ae524101c8c5193fac469009b1142279537d01584a9b3a9fe11ab92ec890d3a1 ;;
-    Darwin-arm64) asset=darwin-arm64; expected=3f347f32d6aaa2d85c01a2be1a018692a9ab70405e6b52f06406219eec50570b ;;
-    Darwin-x86_64) asset=darwin-amd64; expected=4d5686cf84fe92bef93e9e83e94235abf3a5cf481299c8af1ba74de82bd793a6 ;;
+    Linux-x86_64) asset=linux-amd64; expected=25189d1496694d293279f70bff7a3570459fa9a61f53f57ee67bdb8ad7c4a8db ;;
+    Linux-aarch64|Linux-arm64) asset=linux-arm64; expected=1a858f6709c3762f6743900eee946e14bb5e08bb888c2240f1a65c1af0f38a4b ;;
+    Darwin-arm64) asset=darwin-arm64; expected=e6f197427da1444d2e0421de1e32280f1ac8e56f9adea2594a1d9726df9e9e0a ;;
+    Darwin-x86_64) asset=darwin-amd64; expected=155621e6a103af9572b787ac88fac7be825816059edfaacf0f7ecf60aa3447a5 ;;
     *) return 3 ;;
   esac
   if [ -L "$dir" ] || [ -L "$binary" ] || [ -L "$dir/tb-setup.sha256" ]; then return 3; fi
