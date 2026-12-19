@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/
 
 ## Full-screen developer dashboard
 
-On an interactive terminal the installer verifies and opens the [dashboard release](https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/tag/tui-v0.3.1). The dashboard reads your local installation before you choose what to change. A new machine starts with **Set up this machine**. Existing installations show **Update everything** and **Select components**. The account wizard handles missing GitHub profiles and sign-in.
+On an interactive terminal the installer verifies and opens the [dashboard release](https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/tag/tui-v0.3.1). Guided setup opens on **Components** with your scheduled agents or detected integrations preselected. Choose tools, GitHub accounts and daily updates together. Press Enter to **Review**, Esc to edit or Enter to **Install**. Required sign-in steps appear automatically. On **Results**, Enter finishes and D opens the dashboard. D also opens the dashboard from Components. Choose **Select components** to return to guided setup.
 
 Use the arrow keys to navigate, Enter to open a page or review a plan, Space to select components, Esc to go back and Q to quit. The number keys jump directly to a page. Larger terminals show a navigation rail and status cards. The dashboard fits 54 × 20 and the account wizard needs 80 × 24.
 
@@ -40,7 +40,7 @@ The verified executable is cached at `~/.thoughtbox/bin/tb-setup` (`tb-setup.exe
 
 During an update or repair, the dashboard checks the replacement branch, origin, revision and installer files before moving the original directory. Look for **Saved** on the result screen or **Backup** in History. The original Git repository, staged edits, untracked and ignored files are under `~/claude-standards.backup-<timestamp>-<id>/claude-standards`. Open that checkout to resume your work. The new installation stays on main. Personal work is never replayed onto the installed version.
 
-If preparation fails, the original stays in place. If switching folders fails, the dashboard attempts to restore it and reports where the backup remains. Linked directories, additional worktrees, an unexpected origin and active Git locks require manual review. A clean main with unpublished commits still follows the fast-forward checks. Daily background jobs and the plain CLI do not move a developer's working copy.
+If preparation fails, the original stays in place. If switching folders fails, the dashboard attempts to restore it and reports where the backup remains. Linked directories, additional worktrees, an unexpected origin and active Git locks require manual review. A clean main with unpublished commits still follows the fast-forward checks. The updated daily job uses the same backup process. The plain CLI keeps its clean-checkout requirement.
 
 ### Daily updates
 

@@ -12,16 +12,16 @@ import (
 
 var agentKeys = []string{"claude", "codex", "portable"}
 var pages = []string{"Overview", "Components", "Daily updates", "Accounts", "Diagnostics", "History", "Uninstall"}
-var labels = map[string]string{"claude": "Claude Code", "codex": "Codex", "portable": "Portable skills", "gita": "Gita", "figma": "Figma Bridge", "daily": "Daily updates"}
+var labels = map[string]string{"accounts": "GitHub accounts", "claude": "Claude Code", "codex": "Codex", "portable": "Portable skills", "gita": "Gita", "figma": "Figma Bridge", "daily": "Daily updates"}
 
 type model struct {
-	home, dir, version                               string
-	width, height, page, row, frame                  int
-	demo, dry, loading, ready, inside, confirm, busy bool
-	data                                             snapshot
-	selected                                         map[string]bool
-	note                                             string
-	plan                                             plan
+	home, dir, version                                       string
+	width, height, page, row, frame                          int
+	guided, demo, dry, loading, ready, inside, confirm, busy bool
+	data                                                     snapshot
+	selected                                                 map[string]bool
+	note                                                     string
+	plan                                                     plan
 }
 type pulse time.Time
 
@@ -34,6 +34,7 @@ func Run(version string, dry bool) int {
 		return 1
 	}
 	m := &model{home: home, version: version, demo: os.Getenv("TB_TUI_DEMO") == "1", dry: dry}
+	m.guide()
 	if !m.demo && !dry {
 		dir, e := os.MkdirTemp("", "tb-dashboard-")
 		if e != nil {
@@ -58,6 +59,20 @@ func (m *model) scan(remote bool) tea.Cmd {
 	return func() tea.Msg { return probe(home, demo, remote) }
 }
 func (m *model) Init() tea.Cmd { return tea.Batch(m.scan(false), tick()) }
+func (m *model) guide() {
+	m.guided, m.inside = true, true
+	m.open(1)
+}
+func (m *model) dashboard() {
+	m.guided, m.inside = false, true
+	m.open(0)
+}
+func (m *model) onboarding() bool {
+	return m.data.revision == "" && (m.selected["claude"] || m.selected["codex"] || m.selected["portable"]) || m.data.needsClaude && m.selected["claude"]
+}
+func (m *model) required(k string) bool {
+	return m.guided && (k == "accounts" && m.onboarding() || k == "gita" && m.data.gita == "" && (m.onboarding() || m.selected["accounts"]))
+}
 func (m *model) defaults() {
 	s := m.data
 	m.selected = map[string]bool{}
@@ -67,19 +82,33 @@ func (m *model) defaults() {
 	for _, k := range agentKeys {
 		m.selected[k] = s.installed[k]
 	}
-	if s.linked {
+	if m.guided && len(s.agents) > 0 {
+		for _, k := range agentKeys {
+			m.selected[k] = false
+		}
+		for _, k := range s.agents {
+			for _, a := range agentKeys {
+				if a == k {
+					m.selected[k] = true
+				}
+			}
+		}
+	} else if s.linked {
 		m.selected["portable"] = false
 	}
 	if !m.selected["claude"] && !m.selected["codex"] && !m.selected["portable"] {
 		m.selected["claude"] = true
 		m.selected["codex"] = true
 	}
-	m.selected["daily"] = s.scheduled || s.revision == "" || s.legacy || len(s.history) == 0
+	m.selected["daily"] = s.scheduled || s.revision == "" || s.legacy || !m.guided && len(s.history) == 0
 	m.selected["gita"] = s.gita == "" || m.page == 0 || m.page == 4 || outdated(s.gita, "1.2.1")
 	m.selected["figma"] = s.figma != "" && runtime.GOOS != "linux" && (m.page != 1 || outdated(s.figma, "0.0.25"))
 }
 func (m *model) keys() []string {
 	keys := []string{"claude", "codex", "portable", "daily", "gita", "figma"}
+	if m.guided {
+		keys = append(keys, "accounts")
+	}
 	var out []string
 	for _, k := range keys {
 		if k == "figma" && runtime.GOOS == "linux" {
@@ -140,8 +169,7 @@ func (m *model) activate() tea.Cmd {
 		m.defaults()
 		return m.review("all")
 	case "Select components":
-		m.open(1)
-		m.inside = true
+		m.guide()
 	case "Check for updates":
 		return m.scan(true)
 	case "Refresh diagnostics":
@@ -225,6 +253,21 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case result:
 		return m, m.finish(v.err)
 	case tea.MouseMsg:
+		if m.guided && v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft {
+			start := railWidth(m.width) + max(2, min(7, (m.width-railWidth(m.width))/22))
+			if m.busy && !m.plan.running() && (v.Y == m.height-4 || (m.width >= 88 && v.X < 24 && v.Y == 15)) {
+				if v.Y == m.height-4 && v.X >= start+23 {
+					return m, tea.Quit
+				}
+				m.busy = false
+				m.dashboard()
+				return m, nil
+			}
+			if !m.busy && !m.confirm && ((m.width >= 88 && v.X < 24 && v.Y == 15) || (v.Y == m.height-4 && v.X >= start+23)) {
+				m.dashboard()
+				return m, nil
+			}
+		}
 		if v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.Y == m.height-4 {
 			start := 0
 			if m.width >= 88 {
@@ -252,6 +295,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.move(-1)
 		}
 		if v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft {
+			if m.guided && m.width >= 88 && v.X < 24 {
+				return m, nil
+			}
 			if m.width >= 88 && v.X < 24 && v.Y >= 5 && v.Y < 5+len(pages)*2 {
 				m.open((v.Y - 5) / 2)
 				m.inside = true
@@ -274,6 +320,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, nil
 			}
+			if m.guided {
+				if k == "q" || k == "enter" || k == "ctrl+c" {
+					return m, tea.Quit
+				}
+				if k == "esc" || k == "d" {
+					m.busy = false
+					m.dashboard()
+				}
+				return m, nil
+			}
 			if k == "esc" || k == "enter" || k == "q" {
 				m.busy = false
 				m.open(0)
@@ -291,6 +347,20 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.next()
 			}
 			return m, nil
+		}
+		if m.guided {
+			switch k {
+			case "esc", "left", "h", "d":
+				m.dashboard()
+				return m, nil
+			case "tab":
+				return m, m.move(1)
+			case "shift+tab":
+				return m, m.move(-1)
+			}
+			if len(k) == 1 && strings.Contains("1234567", k) {
+				m.guided = false
+			}
 		}
 		switch k {
 		case "ctrl+c", "q":
@@ -337,6 +407,11 @@ func (m *model) toggle() {
 		return
 	}
 	k := keys[m.row]
+	if m.required(k) {
+		m.note = "Required for the selected setup."
+		return
+	}
+	m.note = ""
 	m.selected[k] = !m.selected[k]
 	if m.data.linked && m.page == 6 && (k == "portable" || k == "codex") {
 		m.selected["codex"] = m.selected[k]

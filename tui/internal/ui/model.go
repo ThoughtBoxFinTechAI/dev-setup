@@ -99,7 +99,12 @@ func (m *Model) ExitCode() int {
 }
 
 // Init implements tea.Model.
-func (m *Model) Init() tea.Cmd { return tea.Batch(loadDash(m.cfg), dashTick()) }
+func (m *Model) Init() tea.Cmd {
+	if m.cfg.Guided {
+		return m.start()
+	}
+	return tea.Batch(loadDash(m.cfg), dashTick())
+}
 
 func listen(ch <-chan tea.Msg) tea.Cmd { return func() tea.Msg { return <-ch } }
 
@@ -151,6 +156,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(listen(m.events), textinput.Blink)
 	case doneMsg:
 		m.phase, m.failed, m.cancelled = phaseDone, msg.failed, msg.cancelled
+		if m.cfg.Guided && (!m.failed || m.cancelled) {
+			return m, tea.Quit
+		}
 		if m.failed {
 			m.addLog("x The setup did not finish. See the lines above, fix the problem and run it again.")
 		} else {

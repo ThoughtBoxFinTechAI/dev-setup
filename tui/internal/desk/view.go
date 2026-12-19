@@ -64,6 +64,11 @@ func (m *model) startRow() int {
 func (m *model) state(k string) (string, string) {
 	s := m.data
 	switch k {
+	case "accounts":
+		if m.onboarding() {
+			return "Required", blue
+		}
+		return fmt.Sprintf("%d profiles", len(s.profiles)), blue
 	case "standards":
 		if s.dirty {
 			return "Backup on update", gold
@@ -110,6 +115,12 @@ func (m *model) state(k string) (string, string) {
 var icons = []string{"◈", "▦", "◷", "◎", "✦", "≡", "−"}
 var descriptions = []string{"Manage your tools, agent guidance and updates.", "Choose the integrations to install or update", "Keep your selected integrations in sync", "GitHub profiles managed by Gita", "Check configuration and migrate legacy hooks", "Recent checks, upgrades and repairs", "Remove managed integrations and keep personal files"}
 
+func railWidth(w int) int {
+	if w >= 88 {
+		return 24
+	}
+	return 0
+}
 func (m *model) View() string {
 	w, h := m.width, m.height
 	if w < 1 || h < 1 {
@@ -118,10 +129,7 @@ func (m *model) View() string {
 	if w < 54 || h < 20 {
 		return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, ansi.Truncate("Resize to 54 × 20 or larger", w, ""))
 	}
-	sw := 0
-	if w >= 88 {
-		sw = 24
-	}
+	sw := railWidth(w)
 	padding := max(2, min(7, (w-sw)/22))
 	cw := w - sw - 2*padding
 	left := make([]string, h)
@@ -132,12 +140,39 @@ func (m *model) View() string {
 	}
 	left[1] = block("  ◢◤  ThoughtBox", sw, mint, rail, true)
 	left[2] = block("      DEV  CONSOLE", sw, muted, rail, false)
-	for i, v := range pages {
-		fg, bg, prefix := muted, rail, "  "
-		if i == m.page {
-			fg, bg, prefix = mint, selected, "▌ "
+	steps := []string{"Components", "Review", "Install", "Results"}
+	step := 0
+	if m.confirm {
+		step = 1
+	} else if m.busy {
+		step = 2
+		if !m.plan.running() {
+			step = 3
 		}
-		left[5+i*2] = block(prefix+icons[i]+"  "+v, sw-4, fg, bg, i == m.page) + block(fmt.Sprint(i+1), min(4, sw), muted, bg, false)
+	}
+	if m.guided {
+		left[2] = block("      GUIDED SETUP", sw, muted, rail, false)
+		for i, label := range steps {
+			fg, bg, prefix := muted, rail, fmt.Sprintf("  %02d   ", i+1)
+			if i < step {
+				fg, prefix = mint, "   ✓   "
+			}
+			if i == step {
+				fg, bg, prefix = mint, selected, "▌ "+prefix[2:]
+			}
+			left[5+2*i] = block(prefix+label, sw, fg, bg, i == step)
+		}
+		if !m.confirm && (!m.busy || !m.plan.running()) {
+			left[15] = block("  D    Dashboard", sw, blue, rail, false)
+		}
+	} else {
+		for i, v := range pages {
+			fg, bg, prefix := muted, rail, "  "
+			if i == m.page {
+				fg, bg, prefix = mint, selected, "▌ "
+			}
+			left[5+i*2] = block(prefix+icons[i]+"  "+v, sw-4, fg, bg, i == m.page) + block(fmt.Sprint(i+1), min(4, sw), muted, bg, false)
+		}
 	}
 	if h >= 24 {
 		left[h-5] = block("  ───────────────────", sw, border, rail, false)
@@ -156,6 +191,9 @@ func (m *model) View() string {
 	title := "DEVELOPER   /   " + strings.ToUpper(pages[m.page])
 	if sw == 0 {
 		title = fmt.Sprintf("◢◤  ThoughtBox   %d/7  %s", m.page+1, pages[m.page])
+	}
+	if m.guided {
+		title = fmt.Sprintf("SETUP   /   %d OF 4    %s", step+1, strings.ToUpper(steps[step]))
 	}
 	badge := "●  Local"
 	if m.loading {
@@ -179,6 +217,11 @@ func (m *model) View() string {
 	}
 	if m.inside && (m.page == 1 || m.page == 6) {
 		hint = "↑↓ Move   Space Toggle   Enter Review   Esc Back"
+	}
+	if m.guided {
+		put(3, block("Set up your developer environment", cw, ink, canvas, true))
+		text(4, "Choose what to install or update. Review before applying.", muted)
+		hint = "↑↓ Move   Space Toggle   Enter Review   D Dashboard   Q Quit"
 	}
 	if !m.ready {
 		text(7, "Reading installed components…", mint)
@@ -266,7 +309,11 @@ func (m *model) View() string {
 				value, color := "→", muted
 				if m.page == 1 || m.page == 6 {
 					value, color = m.state(opt)
-					if m.selected[opt] {
+					required := m.required(opt)
+					if required {
+						value, color = "Required", blue
+					}
+					if m.selected[opt] || required {
 						mark += "[✓] "
 						fg = mint
 					} else {
@@ -371,15 +418,17 @@ func (m *model) View() string {
 			}
 		case 1, 6:
 			count := 0
-			for _, v := range m.selected {
-				if v {
+			for _, k := range m.keys() {
+				if m.selected[k] || m.required(k) {
 					count++
 				}
 			}
 			heading(6, fmt.Sprintf("COMPONENTS    %02d SELECTED", count))
 			if m.page == 1 {
 				text(y+len(m.keys())+1, "Agent selections include the shared standards.", muted)
-				text(y+len(m.keys())+2, "Daily checks follow the selected agents.", muted)
+				if y+len(m.keys())+2 < h-4 {
+					text(y+len(m.keys())+2, "Daily checks follow the selected agents.", muted)
+				}
 			} else if len(m.keys()) == 0 {
 				text(8, "No managed integrations found.", muted)
 			} else {
@@ -447,6 +496,18 @@ func (m *model) View() string {
 			c = red
 		}
 		put(h-4, block("  ↵  Review selection  ", 23, canvas, c, true)+block("", cw-23, ink, canvas, false))
+	}
+	if m.guided {
+		switch step {
+		case 0:
+			put(h-4, block("  ↵  Review selection", 23, canvas, mint, true)+block("   D  Dashboard", cw-23, blue, canvas, false))
+		case 1:
+			put(h-4, block("  ↵  Apply changes", 23, canvas, mint, true)+block("   Esc  Edit selection", cw-23, blue, canvas, false))
+			hint = "Enter Apply changes    Esc Edit selection"
+		case 3:
+			put(h-4, block("  D  Open dashboard", 23, canvas, mint, true)+block("   Enter  Finish", cw-23, blue, canvas, false))
+			hint = "Enter Finish   D Dashboard   ·   Restart updated agents"
+		}
 	}
 	if m.busy && m.plan.backup != "" {
 		text(h-3, "Saved  ~/"+filepath.Base(filepath.Dir(m.plan.backup))+"/claude-standards", mint)

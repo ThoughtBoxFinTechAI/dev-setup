@@ -22,6 +22,7 @@ type Config struct {
 	FilePath     string
 	Store        state.Store
 	Home         string
+	Guided       bool
 	AccountsOnly bool
 	Dry          bool
 	Name         string            // from TB_NAME, may be empty

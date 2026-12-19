@@ -70,14 +70,18 @@ func (m *model) build(mode string) plan {
 		}
 		return p
 	}
-	fresh := agents != "" && s.revision == ""
-	if m.selected["gita"] || fresh || (s.needsClaude && m.selected["claude"] && s.gita == "") {
+
+	accounts := m.guided && m.selected["accounts"] && !m.onboarding()
+	if m.selected["gita"] || ((accounts || m.onboarding()) && s.gita == "") {
 		p.add("Install or verify Gita", "gita")
+	}
+	if accounts {
+		p.tasks = append(p.tasks, task{"Manage GitHub accounts", "accounts", "portable", "keep"})
 	}
 	if agents != "" {
 		action := "standards"
 		label := "Update standards"
-		if fresh || (s.needsClaude && m.selected["claude"]) {
+		if m.onboarding() {
 			action = "full"
 			label = "Set up accounts and standards"
 		}
@@ -91,6 +95,8 @@ func (m *model) build(mode string) plan {
 			schedule = "off"
 		}
 		p.tasks = append(p.tasks, task{label + " · " + agents, action, agents, schedule})
+	} else if m.guided && !m.selected["daily"] && s.scheduled {
+		p.add("Disable daily updates", "disable")
 	} else if m.selected["daily"] && !s.scheduled {
 		return plan{}
 	}
@@ -151,6 +157,7 @@ func (m *model) next() tea.Cmd {
 	paths := []string{filepath.Join(m.home, ".gita", "bin"), filepath.Join(m.home, ".local", "bin"), os.Getenv("PATH")}
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=Never", "TB_SETUP_MODE="+t.mode, "TB_AGENTS="+t.agents, "TB_AUTO_UPDATE="+t.schedule, "TB_FIGMA=0", "TB_TUI=0", "PATH="+strings.Join(paths, string(os.PathListSeparator)))
 	if interactive {
+		cmd.Env = append(cmd.Env, "TB_WIZARD_CHILD=1")
 		return tea.ExecProcess(cmd, func(err error) tea.Msg { return result{err} })
 	}
 	ch := make(chan tea.Msg, 32)

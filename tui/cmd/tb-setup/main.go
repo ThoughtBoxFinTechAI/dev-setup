@@ -98,6 +98,7 @@ func run() int {
 	}
 	m := ui.New(ui.Config{
 		Driver:       drv,
+		Guided:       os.Getenv("TB_WIZARD_CHILD") == "1",
 		AccountsOnly: os.Getenv("TB_SETUP_MODE") == "accounts",
 		File:         file,
 		FilePath:     recipe,

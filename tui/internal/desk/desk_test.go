@@ -133,3 +133,54 @@ func TestLocalDetection(t *testing.T) {
 		t.Fatal("origin detection")
 	}
 }
+
+func TestGuidedFlow(t *testing.T) {
+	m := fixture(t)
+	m.data.agents = []string{"codex"}
+	m.guide()
+	if !m.inside || m.selected["claude"] || !m.selected["codex"] || !strings.Contains(m.View(), "1 OF 4") {
+		t.Fatal(m.selected)
+	}
+	m.row = len(m.keys()) - 1
+	key(m, " ")
+	key(m, "enter")
+	if !m.confirm || len(m.plan.tasks) != 2 || m.plan.tasks[0].mode != "accounts" || m.plan.tasks[1].agents != "codex" {
+		t.Fatal(m.plan)
+	}
+	key(m, "esc")
+	if !m.selected["accounts"] || !m.guided {
+		t.Fatal("selection lost")
+	}
+	key(m, "enter")
+	key(m, "enter")
+	if !m.busy || !strings.Contains(m.View(), "3 OF 4") {
+		t.Fatal(m.View())
+	}
+	m.Update(result{})
+	m.Update(result{})
+	m.Update(sample(m.home))
+	if !strings.Contains(m.View(), "4 OF 4") {
+		t.Fatal(m.View())
+	}
+	key(m, "d")
+	if m.guided || m.busy || m.page != 0 {
+		t.Fatal("dashboard unavailable")
+	}
+	key(m, "down")
+	key(m, "enter")
+	if !m.guided {
+		t.Fatal("cannot reenter setup")
+	}
+}
+func TestGuidedDependencies(t *testing.T) {
+	m := fixture(t)
+	m.data = snapshot{}
+	m.guide()
+	if !m.required("accounts") || !m.required("gita") {
+		t.Fatal(m.selected)
+	}
+	m.selected["claude"], m.selected["codex"], m.selected["daily"] = false, false, false
+	if m.required("accounts") || m.required("gita") {
+		t.Fatal("stale dependencies")
+	}
+}
