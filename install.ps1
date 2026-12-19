@@ -706,9 +706,69 @@ function Install-ThoughtBoxDevSetup {
 
   # ------------------------------------------------------------ run
 
+  $standards = Join-Path $HOME 'claude-standards'
+  $mode = if ($env:TB_SETUP_MODE) { $env:TB_SETUP_MODE } else { 'full' }
+  if ($Interactive -and !$Dry -and !$env:TB_SETUP_MODE -and !$env:TB_AGENTS -and
+      $env:TB_SKIP_STANDARDS -ne '1' -and !$env:CI) {
+    if (Test-Path (Join-Path $standards '.git')) {
+      Say 'Existing standards found'
+      $choice = Read-Host '1 Update standards only (default)   2 Full setup   3 Gita/accounts only   4 Disable daily updates   0 Exit'
+      switch ($choice) {
+        '0' { return }
+        '' { $mode = 'standards' }
+        '1' { $mode = 'standards' }
+        '2' { $mode = 'full' }
+        '3' { $mode = 'accounts' }
+        '4' { $mode = 'disable' }
+        default { throw 'Invalid setup selection' }
+      }
+    } else {
+      $choice = Read-Host '1 Full setup (default)   2 Gita/accounts only   0 Exit'
+      if ($choice -eq '0') { return }
+      if ($choice -eq '2') { $mode = 'accounts' }
+      elseif ($choice -notin @('', '1')) { throw 'Invalid setup selection' }
+    }
+    if ($mode -in @('full','standards')) {
+      $choice = Read-Host '1 Claude + Codex (default)   2 Claude only   3 Codex only   4 Portable   0 Exit'
+      if ($choice -eq '0') { return }
+      if (!$choice) { $choice = '1' }
+      $env:TB_AGENTS = @{'1'='claude,codex';'2'='claude';'3'='codex';'4'='portable'}[$choice]
+      if (!$env:TB_AGENTS) { throw 'Invalid agent selection' }
+      $env:TB_AUTO_UPDATE = if (Ask-YN 'Keep selected standards updated daily?' $true) { 'on' } else { 'off' }
+    }
+  }
+  if ($mode -eq 'accounts') { $env:TB_SKIP_STANDARDS = '1'; $env:TB_AGENTS = 'portable' }
+  if ($mode -notin @('accounts','standards','disable','full')) { throw 'Invalid TB_SETUP_MODE' }
   if (!$env:TB_AGENTS) { $env:TB_AGENTS = 'claude,codex' }
   if ($env:TB_AGENTS -cnotin @('claude,codex','codex,claude','claude','codex','portable')) {
     throw 'Invalid TB_AGENTS. Choose claude,codex, claude, codex or portable.'
+  }
+  if ($mode -in @('standards','disable')) {
+    if (!(Test-Path (Join-Path $standards '.git'))) { throw 'Run full setup first.' }
+    $origin = git -C $standards remote get-url origin
+    if ($LASTEXITCODE -or $origin -notmatch '^(https://([^/@]+@)?|git@|ssh://git@)github\.com[:/]ThoughtBoxFinTechAI/claude-standards(\.git)?/?$') {
+      throw 'Unexpected standards origin.'
+    }
+    if ($Dry) { Note "Would run $mode for $env:TB_AGENTS"; return }
+    $launcher = Join-Path $standards 'setup.ps1'
+    $updater = Join-Path $standards 'tools/updates.py'
+    if ($mode -eq 'disable') {
+      if (!(Test-Path $updater)) { Note 'No daily updater installed.'; return }
+      & $launcher --disable-updates
+    } else {
+      if ((git -C $standards branch --show-current) -ne 'main' -or (git -C $standards status --porcelain) -or $LASTEXITCODE) {
+        throw 'Update requires a clean standards checkout on main. Local work preserved.'
+      }
+      git -C $standards fetch --quiet --no-tags origin refs/heads/main
+      if ($LASTEXITCODE) { throw 'Standards fetch failed.' }
+      git -C $standards merge-base --is-ancestor HEAD FETCH_HEAD
+      if ($LASTEXITCODE) { throw 'Review local standards commits first.' }
+      git -C $standards merge --quiet --ff-only FETCH_HEAD
+      if ($LASTEXITCODE -or !(Test-Path $updater)) { throw 'Standards checkout needs the current installer.' }
+      & $launcher --apply-current --agents $env:TB_AGENTS
+    }
+    if ($LASTEXITCODE) { throw 'Standards setup failed.' }
+    return
   }
   $withClaude = $env:TB_AGENTS -like '*claude*'
   Start-Log
@@ -790,7 +850,13 @@ function Install-ThoughtBoxDevSetup {
 }
 
 $script:TbSetupExit = 0
-Install-ThoughtBoxDevSetup
+$tbPrevious = @($env:TB_AGENTS, $env:TB_AUTO_UPDATE, $env:TB_SKIP_STANDARDS)
+try { Install-ThoughtBoxDevSetup }
+finally {
+  $env:TB_AGENTS = $tbPrevious[0]
+  $env:TB_AUTO_UPDATE = $tbPrevious[1]
+  $env:TB_SKIP_STANDARDS = $tbPrevious[2]
+}
 # "powershell -File install.ps1" reports only an explicit exit code, so a failed run must
 # exit with it there. Under "irm | iex" there is no script path and no exit (see above).
 # Read through PSObject: under "irm | iex" there is no Path property, and a strict mode

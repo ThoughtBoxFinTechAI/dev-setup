@@ -12,7 +12,7 @@ irm https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/install
 curl -fsSL https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/install.sh | bash
 ```
 
-You'll be asked for your name, your **@thoughtbox.io** email and your **@thoughtbox.one**
+Full setup asks for your name, your **@thoughtbox.io** email and your **@thoughtbox.one**
 email, and you'll sign in to GitHub twice: once per account. The rest is automatic. Run
 it again any time: every step checks what is already there, keeps what works, and
 repairs what is broken.
@@ -22,6 +22,22 @@ Linux needs x86_64 or arm64 (arm64 once the pinned Gita release includes an arm6
 build). Windows needs Windows 10 or later.
 
 ## Agent selection and upgrades
+
+### Returning developers
+
+Run the same command above. With an existing `~/claude-standards` clone, press Enter to **update standards only**. This fetches the latest installer from the company's main branch before running it. It skips Gita setup, account sign-ins and Figma. A dirty checkout, a different branch or unpublished commits stop the update and preserve local work.
+
+Choose Claude Code and Codex together, either one alone, or portable guidance. Accept daily updates to keep just those integrations current. Restart open agent sessions after setup. Pull project changes separately to get tracked guidance and hook removals.
+
+The other menu choices run full onboarding, configure only Gita and accounts, turn off daily updates, or exit. A new machine starts with the full onboarding and accounts-only choices.
+
+### Daily updates
+
+The installer schedules a per-user check at 10 AM local time with a systemd user timer on Linux, a LaunchAgent on macOS or Task Scheduler on Windows. A missed check can run later. Only one scheduled check runs per local date, including failed checks. No changes are applied when the installed revision is current. The job leaves application checkouts, Gita, Figma and account settings alone. Keep the standards checkout available and GitHub authentication working. See `~/.thoughtbox/updates/last-run.log` for the last background result.
+
+### Unattended installation
+
+Use `TB_SETUP_MODE=standards` for a quick upgrade, `full` for normal onboarding, `accounts` for Gita and accounts, or `disable` to remove the daily job. Setting this mode or `TB_AGENTS` skips the selection menu. Set `TB_AUTO_UPDATE=on` or `off` to enable or disable the job during setup. Unattended runs keep the existing schedule by default.
 
 The default sets up Claude Code and prepares Codex instructions and eight skills. Codex itself and account sign-in are separate. For Codex alone, use `TB_AGENTS=codex bash install.sh` in a checkout, or set `$env:TB_AGENTS = 'codex'` before the Windows installer. Choose `portable` for shared Agent Skills or `claude` for Claude only. The same selection applies to the TUI. Codex and portable modes omit Claude installation, Claude integration and the Figma prompt.
 

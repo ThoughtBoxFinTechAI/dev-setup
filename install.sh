@@ -61,11 +61,71 @@ main() {
   local TTY=${TB_TTY:-/dev/tty}   # TB_TTY: a file to read answers from (testing)
   if ! { : <"$TTY"; } 2>/dev/null; then TTY=/dev/null; fi
 
+  local standards="$HOME/claude-standards" mode="${TB_SETUP_MODE:-full}" selection answer
+  if [ "$TTY" != /dev/null ] && [ -z "${TB_SETUP_MODE:-}" ] && [ -z "${TB_AGENTS:-}" ] &&
+     [ "$DRY" != 1 ] && [ "${TB_SKIP_STANDARDS:-0}" != 1 ] && [ -z "${CI:-}" ]; then
+    mode=full
+    exec 8<"$TTY"
+    if [ -d "$standards/.git" ]; then
+      mode=standards
+      echo "Found existing standards. Enter updates them without account setup." >&2
+      echo "1 Update standards only   2 Full setup   3 Gita/accounts only   4 Disable daily updates   0 Exit" >&2
+      read -r selection <&8 || return 1
+      case "$selection" in
+        1|'') ;; 2) mode=full ;; 3) mode=accounts ;; 4) mode=disable ;; 0) return 0 ;; *) return 1 ;;
+      esac
+    else
+      echo "1 Full setup (default)   2 Gita/accounts only   0 Exit" >&2
+      read -r selection <&8 || return 1
+      case "$selection" in 1|'') ;; 2) mode=accounts ;; 0) return 0 ;; *) return 1 ;; esac
+    fi
+    if [ "$mode" = standards ] || [ "$mode" = full ]; then
+      echo "1 Claude + Codex (default)   2 Claude only   3 Codex only   4 Portable   0 Exit" >&2
+      read -r selection <&8 || return 1
+      case "$selection" in
+        1|'') TB_AGENTS=claude,codex ;; 2) TB_AGENTS=claude ;; 3) TB_AGENTS=codex ;;
+        4) TB_AGENTS=portable ;; 0) return 0 ;; *) return 1 ;;
+      esac
+      echo "Keep selected standards updated daily? [Y/n]" >&2
+      read -r answer <&8 || return 1
+      case "$answer" in n*|N*) export TB_AUTO_UPDATE=off ;; *) export TB_AUTO_UPDATE=on ;; esac
+    fi
+    exec 8<&-
+  fi
+  case "$mode" in
+    accounts) export TB_SKIP_STANDARDS=1 TB_AGENTS=portable ;;
+    full|standards|disable) ;;
+    *) echo 'Invalid TB_SETUP_MODE' >&2; return 1 ;;
+  esac
   export TB_AGENTS="${TB_AGENTS:-claude,codex}"
   case "$TB_AGENTS" in
     claude|claude,codex|codex,claude|codex|portable) ;;
     *) echo "Unknown TB_AGENTS. Choose claude,codex, claude, codex or portable." >&2; return 1 ;;
   esac
+  if [ "$mode" = standards ] || [ "$mode" = disable ]; then
+    [ -d "$standards/.git" ] || { echo 'Run full setup first.' >&2; return 1; }
+    local origin
+    origin=$(git -C "$standards" remote get-url origin)
+    if [[ ! $origin =~ ^(https://([^/@]+@)?|git@|ssh://git@)github\.com[:/]ThoughtBoxFinTechAI/claude-standards(\.git)?/?$ ]]; then
+      echo "Unexpected standards origin. Check $standards." >&2; return 1
+    fi
+    if [ "$DRY" = 1 ]; then echo "Would run $mode for $TB_AGENTS"; return 0; fi
+    if [ "$mode" = disable ]; then
+      [ -f "$standards/tools/updates.py" ] || { echo "No daily updater installed."; return 0; }
+      bash "$standards/setup.sh" --disable-updates
+      return
+    fi
+    # Bootstrap old clones before invoking any legacy installer.
+    if [ "$(git -C "$standards" branch --show-current)" != main ] || [ -n "$(git -C "$standards" status --porcelain)" ]; then
+      echo "Update requires a clean standards checkout on main. Local work preserved." >&2; return 1
+    fi
+    git -C "$standards" fetch --quiet --no-tags origin refs/heads/main
+    git -C "$standards" merge-base --is-ancestor HEAD FETCH_HEAD || { echo 'Review local standards commits first.' >&2; return 1; }
+    git -C "$standards" merge --quiet --ff-only FETCH_HEAD
+    [ -f "$standards/tools/updates.py" ] || { echo 'Standards checkout needs the current installer.' >&2; return 1; }
+    bash "$standards/setup.sh" --apply-current --agents "$TB_AGENTS"
+    return
+  fi
   start_log
   trap on_exit EXIT
   # A run that was killed can't clean up; remove what earlier runs left.
