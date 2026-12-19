@@ -3,6 +3,7 @@ package setup
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +46,35 @@ func TestLoadRejectsBadFiles(t *testing.T) {
 func TestSanitizeStripsControlCharacters(t *testing.T) {
 	if got := Sanitize("Thought\x1b[31mBox\x07\n"); got != "Thought[31mBox" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestAgentRecipe(t *testing.T) {
+	const path = "../../../thoughtbox-onboarding.json"
+	for _, agents := range []string{"codex", "portable", "claude,codex", "claude"} {
+		file, clean, err := AgentRecipe(path, agents)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer clean()
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Contains(agents, "claude")
+		for _, field := range []string{`"claude"`, `"claudeCode"`} {
+			if strings.Contains(string(raw), field) != want {
+				t.Fatalf("%s: unexpected %s", agents, field)
+			}
+		}
+		if !strings.Contains(string(raw), "onboard-agents.sh") || !strings.Contains(string(raw), "onboard-agents.ps1") {
+			t.Fatal("missing migration entrypoints")
+		}
+		if _, err := Load(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := AgentRecipe(path, "invalid"); err == nil {
+		t.Fatal("accepted invalid selection")
 	}
 }

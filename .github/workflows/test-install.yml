@@ -54,7 +54,15 @@ jobs:
           TB_DRY_RUN=1 bash install.sh </dev/null
           test ! -e "$HOME/.gita"
       - name: Install (piped, like the one-liner)
-        run: cat install.sh | bash
+        run: sed -n '1,$p' install.sh | bash
+      - name: Codex-only onboarding skips Claude steps
+        env:
+          TB_AGENTS: codex
+          TB_DRY_RUN: '1'
+        run: |
+          bash install.sh </dev/null 2>&1 | tee agent-preview.log
+          grep -F 'Engineering guidelines: codex.' agent-preview.log
+          if grep -F 'connect Gita to Claude Code' agent-preview.log; then exit 1; fi
       - name: Gita works
         run: |
           "$HOME/.gita/bin/gita" --version
@@ -98,7 +106,7 @@ jobs:
           else
             TB_DRY_RUN=1 bash install.sh </dev/null
             test ! -e "$HOME/.gita"
-            cat install.sh | bash
+            sed -n '1,$p' install.sh | bash
             "$HOME/.gita/bin/gita" --version
             "$HOME/.gita/bin/gita" profiles --json | grep -q ci@thoughtbox.one
           fi
@@ -125,7 +133,7 @@ jobs:
           test ! -e "$HOME/.thoughtbox/figma-mcp-bridge"
       - name: Install with the Figma step
         run: |
-          cat install.sh | bash 2>&1 | tee run1.log
+          sed -n '1,$p' install.sh | bash 2>&1 | tee run1.log
           grep -q "Import plugin from manifest" run1.log
       - name: Bridge, plugin and Claude Code entry are in place
         run: |
@@ -186,6 +194,12 @@ jobs:
           if (-not $gita) { $gita = Get-ChildItem "$HOME\.gita\bin\gita.exe" }
           & $gita --version
           if ($LASTEXITCODE -ne 0) { throw "gita doesn't run" }
+      - name: Codex-only Windows preview
+        shell: pwsh
+        env:
+          TB_AGENTS: codex
+          TB_DRY_RUN: '1'
+        run: ./install.ps1
       - name: Claude Code's folder is on the user PATH
         shell: pwsh
         run: |

@@ -61,6 +61,12 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "tb-setup:", err)
 		return exitUsage
 	}
+	recipe, cleanup, err := setup.AgentRecipe(flag.Arg(0), os.Getenv("TB_AGENTS"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tb-setup:", err)
+		return exitUsage
+	}
+	defer cleanup()
 	store, err := state.Default()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tb-setup: cannot find your home folder:", err)
@@ -89,7 +95,7 @@ func run() int {
 	m := ui.New(ui.Config{
 		Driver:   drv,
 		File:     file,
-		FilePath: flag.Arg(0),
+		FilePath: recipe,
 		Store:    store,
 		Home:     home,
 		Dry:      *dry,

@@ -21,6 +21,12 @@ Macs need Apple silicon (M1 or later): the Gita command isn't built for Intel Ma
 Linux needs x86_64 or arm64 (arm64 once the pinned Gita release includes an arm64 Linux
 build). Windows needs Windows 10 or later.
 
+## Agent selection and upgrades
+
+The default sets up Claude Code and prepares Codex instructions and eight skills. Codex itself and account sign-in are separate. For Codex alone, use `TB_AGENTS=codex bash install.sh` in a checkout, or set `$env:TB_AGENTS = 'codex'` before the Windows installer. Choose `portable` for shared Agent Skills or `claude` for Claude only. The same selection applies to the TUI. Codex and portable modes omit Claude installation, Claude integration and the Figma prompt.
+
+Rerun setup to upgrade and restart sessions. The standards step uses Python 3.9+ (Windows can bootstrap via winget). It preserves personal guidance, updates selected agents and deactivates recognizable company hooks in local company checkouts. Set `TB_PROJECT_ROOTS` for nonstandard project locations. Review any migration warnings. Tracked files are migrated separately by maintainers. See the [upgrade guide](https://github.com/ThoughtBoxFinTechAI/claude-standards/blob/main/documents/Lifecycle%20and%20process%20flows.md). No company prompt scanner, admin key or runtime guard is installed.
+
 ## How it works
 
 The script installs [Gita](https://github.com/naseebnaushad/gita) (an open-source app,
@@ -49,11 +55,11 @@ flowchart LR
 | Tools | Git, GitHub CLI (optional) and Claude Code: installed if missing, reinstalled if they don't run. Windows: winget. macOS: Xcode tools + Homebrew. Linux: apt, dnf or pacman with sudo (also `secret-tool`, where Gita keeps sign-ins). |
 | Clean-up | Old GitHub sign-ins that make git or gh use the wrong account: saved github.com logins (Windows Credential Manager, macOS Keychain, `~/.git-credentials`), `url.*.insteadOf` rules and sign-in headers for github.com, old credential helpers, GitHub CLI logins. Listed, then removed after you say yes, with a backup of `~/.gitconfig`. Gita's sign-ins, other sites and SSH keys are not touched. |
 | Accounts | Gita profiles `ThoughtBox` (@thoughtbox.io) and `ThoughtBox AI` (@thoughtbox.one), each signed in to GitHub. Existing profiles with those emails are reused; an existing sign-in is kept after you confirm the account. |
-| claude-standards | Cloned to `~/claude-standards` with the AI account (an existing clean copy is updated, one with local changes is kept, anything else is moved to `~/claude-standards.backup-<date>`), its Gita company files imported (`thoughtboxhub` → .io, `ThoughtBoxFinTechAI` → .one), then its setup run (rules, deny rules, company plugin). |
+| claude-standards | Cloned to `~/claude-standards` with the AI account (an existing clean copy is updated, one with local changes is kept, anything else is moved to `~/claude-standards.backup-<date>`), its Gita company files imported (`thoughtboxhub` → .io, `ThoughtBoxFinTechAI` → .one), then its setup run (shared instructions, skills and legacy migration). |
 | Finish | Gita is connected to Claude Code and `gita doctor` checks everything. A summary shows every step. |
 | Figma (optional) | After `gita onboard`, only if you answer **yes** to "Set up Figma for frontend work?" (default no). See [Figma for frontend developers](#figma-for-frontend-developers-optional). |
 
-After it finishes: open a new terminal, run `claude` and sign in with your company seat.
+After it finishes, open a new terminal and sign in to your selected agent.
 For the GitHub CLI use `gita gh <command>` (for example `gita gh pr list`): it runs `gh` as
 the right account for each project.
 
@@ -165,6 +171,7 @@ Set these environment variables before running:
 | `TB_FIGMA=1`, `TB_FIGMA=0` | Set up Figma for frontend work, or skip it, without being asked. Unset: you're asked; with no terminal (CI, piped without one) it's skipped. |
 | `TB_TOKEN_SIGNIN=1`, `TB_TOKEN_SIGNIN=0` | Offer a classic-token sign-in (see above), or never offer it, without being asked. Unset: you're asked; with no terminal it is not offered. The token itself is only ever typed into the hidden prompt. |
 | `TB_TOKEN_DAYS=30`, `90`, `180`, `365`, `none` | How long a classic token should last, without showing the menu. Unset: the menu, with 1 year selected. |
+| `TB_AGENTS` | Select claude,codex (default), claude, codex or portable. |
 | `TB_SKIP_SIGNIN=1`, `TB_SKIP_STANDARDS=1` | Skip GitHub sign-in, or claude-standards and its setup (for testing). |
 | `TB_GITA_ZIP` (Windows), `TB_GITA_ARCHIVE` (macOS/Linux) | Install Gita from a local file instead of the release. No checksum check; for testing builds only. |
 | `TB_ONBOARDING_FILE` | Use a local onboarding file instead of the one in this repo. No checksum check; for testing only. |
@@ -244,4 +251,4 @@ script. To move to release `X.Y.Z` of `gethopp/figma-mcp-bridge`:
    version the CI checks in `.github/workflows/test-install.yml`. Open a pull request.
 
 This repo is public so the one-line command works without signing in. It must never
-hold secrets, tokens or webhook URLs; those come from claude.ai managed settings.
+hold secrets, tokens or webhook URLs.

@@ -10,6 +10,8 @@ we did, with diagrams.
 
 ## Unreleased change notes
 
+[Multi-agent onboarding and migration](unreleased/feature-multi-agent.md)
+
 | Branch | Note |
 |---|---|
 | `hotfix/0.1.1` | [unreleased/hotfix-0.1.1.md](unreleased/hotfix-0.1.1.md) |

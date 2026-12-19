@@ -1,6 +1,6 @@
 // Package setup reads the onboarding file (thoughtbox-onboarding.json), which says
 // which accounts and steps the setup has. The file is pinned by checksum by the
-// installers; this package only reads it.
+// installers; the source is never overwritten.
 package setup
 
 import (
@@ -86,4 +86,60 @@ func (f *File) Account(id string) (Account, bool) {
 		}
 	}
 	return Account{}, false
+}
+
+// AgentRecipe returns a temporary Claude-free recipe for independent agents.
+// Preserve unrecognised Gita fields, and never modify the authenticated source.
+func AgentRecipe(path, agents string) (string, func(), error) {
+	noop := func() {}
+	switch agents {
+	case "", "claude", "claude,codex", "codex,claude":
+		return path, noop, nil
+	case "codex", "portable":
+	default:
+		return "", noop, fmt.Errorf("unsupported TB_AGENTS selection")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", noop, err
+	}
+	var config map[string]any
+	if err := json.Unmarshal(b, &config); err != nil {
+		return "", noop, err
+	}
+	tools, ok := config["tools"].(map[string]any)
+	if !ok {
+		return "", noop, fmt.Errorf("missing tools")
+	}
+	delete(tools, "claude")
+	steps, ok := config["steps"].([]any)
+	if !ok {
+		return "", noop, fmt.Errorf("missing steps")
+	}
+	keep := steps[:0]
+	for _, step := range steps {
+		obj, ok := step.(map[string]any)
+		if !ok {
+			return "", noop, fmt.Errorf("invalid step")
+		}
+		if obj["type"] != "claudeCode" {
+			keep = append(keep, step)
+		}
+	}
+	config["steps"] = keep
+	f, err := os.CreateTemp("", "thoughtbox-agents-*.json")
+	if err != nil {
+		return "", noop, err
+	}
+	cleanup := func() { _ = os.Remove(f.Name()) }
+	err = json.NewEncoder(f).Encode(config)
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		cleanup()
+		return "", noop, err
+	}
+	return f.Name(), cleanup, nil
 }

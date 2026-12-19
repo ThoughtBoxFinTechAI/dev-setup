@@ -28,7 +28,7 @@
     { "type": "companyFile", "account": "io", "repoDir": "~/claude-standards", "path": "gita/thoughtbox.json" },
     { "type": "companyFile", "account": "one", "repoDir": "~/claude-standards", "path": "gita/thoughtbox-ai.json" },
     { "type": "signIn", "account": "io" },
-    { "type": "repoScript", "repoDir": "~/claude-standards", "windows": "setup.ps1", "unix": "setup.sh" },
+    { "type": "repoScript", "repoDir": "~/claude-standards", "windows": "onboard-agents.ps1", "unix": "onboard-agents.sh" },
     { "type": "claudeCode" },
     { "type": "doctor" }
   ]

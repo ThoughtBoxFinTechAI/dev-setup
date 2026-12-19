@@ -1,3 +1,5 @@
+> The diagrams show the default combined installation. After verifying the recipe, Codex-only and portable setup remove the Claude tool and claudeCode step. Gita runs onboard-agents.sh or onboard-agents.ps1. Both call the shared installer for migration. Codex instructions live under CODEX_HOME or ~/.codex, shared skills under ~/.agents/skills. These modes skip the Claude Figma bridge.
+
 # dev-setup – Lifecycle and process flows
 
 | | |

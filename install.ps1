@@ -21,6 +21,7 @@
 #                       read from the environment or the command line.
 #   TB_TOKEN_DAYS=30|90|180|365|none  how long a classic token should last, without
 #                       showing the menu (default: menu, 1 year preselected)
+#   TB_AGENTS=claude,codex (default), codex, claude or portable
 #   TB_SKIP_STANDARDS=1 skip claude-standards and its setup (testing)
 #   TB_GITA_ZIP=<path>         install Gita from a local zip (testing, no checksum)
 #   TB_ONBOARDING_FILE=<path>  use a local onboarding file (testing, no checksum)
@@ -42,7 +43,7 @@ function Install-ThoughtBoxDevSetup {
   # Checksum: filled in by the gita-bump workflow PR.
   $GitaSha256 = 'e83b8b5c69750b13dc63a6f1f9968c37e09c3890dc87e23d43bbc96dda9c73c5'   # SHA-256 of $GitaAsset for $GitaVersion
   $OnboardingUrl = 'https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/thoughtbox-onboarding.json'
-  $OnboardingSha256 = 'a723840dd6b09911fea6b1afa42cfe641c21deb161d0cb66e3e9e6bf1431a196'
+  $OnboardingSha256 = 'b5736165b01497f49869492e0274f0d43d907bf72ed68b7f7466dd95bdcb8176'
 
   # ---- Pinned Figma MCP Bridge (optional step). Update together (see README). ----
   $FigmaVersion      = '0.0.25'
@@ -705,6 +706,11 @@ function Install-ThoughtBoxDevSetup {
 
   # ------------------------------------------------------------ run
 
+  if (!$env:TB_AGENTS) { $env:TB_AGENTS = 'claude,codex' }
+  if ($env:TB_AGENTS -cnotin @('claude,codex','codex,claude','claude','codex','portable')) {
+    throw 'Invalid TB_AGENTS. Choose claude,codex, claude, codex or portable.'
+  }
+  $withClaude = $env:TB_AGENTS -like '*claude*'
   Start-Log
   $code = 0
   try {
@@ -722,17 +728,24 @@ function Install-ThoughtBoxDevSetup {
     Set-GitaFirstInUserPath
     Find-OtherGita
     Update-SessionPath
-    Add-ClaudeBinToPath
+    if ($withClaude) { Add-ClaudeBinToPath }
     $file = Get-OnboardingFile
+    if (!$withClaude) {
+      $recipe = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+      $recipe.tools.PSObject.Properties.Remove('claude')
+      $recipe.steps = @($recipe.steps | Where-Object { $_.type -ne 'claudeCode' })
+      [IO.File]::WriteAllText($file, ($recipe | ConvertTo-Json -Depth 16), [Text.UTF8Encoding]::new($false))
+    }
+    Note "Engineering guidelines: $env:TB_AGENTS. Existing installations migrate during standards setup."
     # Optional: classic tokens instead of the browser code (see Invoke-TokenSignIn).
     if (Want-TokenSignIn) { Invoke-TokenSignIn $gita $file }
     if ($S.Code -eq 0) { Invoke-Onboard $gita $file }
-    Add-ClaudeBinToPath
+    if ($withClaude) { Add-ClaudeBinToPath }
     $code = $S.Code
     if ($code -ne 0) { Note "Gita stopped with exit code $code (see above)." }
 
     # ---- Optional: Figma for frontend work (after a finished onboarding) ----
-    if ($code -eq 0 -and (Want-Figma)) {
+    if ($withClaude -and $code -eq 0 -and (Want-Figma)) {
       Write-Host ''
       Say 'Setting up Figma for frontend work'
       try {

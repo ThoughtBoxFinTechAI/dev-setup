@@ -22,6 +22,7 @@
 #                       read from the environment or the command line.
 #   TB_TOKEN_DAYS=30|90|180|365|none  how long a classic token should last, without
 #                       showing the menu (default: menu, 1 year preselected)
+#   TB_AGENTS=claude,codex (default), codex, claude or portable
 #   TB_SKIP_STANDARDS=1 skip claude-standards and its setup (testing)
 #   TB_GITA_ARCHIVE=<path>     install Gita from a local archive (testing, no checksum)
 #   TB_ONBOARDING_FILE=<path>  use a local onboarding file (testing, no checksum)
@@ -42,7 +43,7 @@ main() {
   # Empty while the pinned Gita release has no arm64 Linux build.
   local GITA_SHA256_LINUX_ARM64="6ad0f2d802dafa634de93a029f3e579f00f2d341eee991d2b2057fa67e3cb3de"   # SHA-256 of gita-linux-arm64.tar.gz
   local ONBOARDING_URL="https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/thoughtbox-onboarding.json"
-  local ONBOARDING_SHA256="a723840dd6b09911fea6b1afa42cfe641c21deb161d0cb66e3e9e6bf1431a196"
+  local ONBOARDING_SHA256="b5736165b01497f49869492e0274f0d43d907bf72ed68b7f7466dd95bdcb8176"
 
   # ---- Pinned Figma MCP Bridge (optional step). Update together (see README). ----
   local FIGMA_VERSION="0.0.25"
@@ -60,6 +61,11 @@ main() {
   local TTY=${TB_TTY:-/dev/tty}   # TB_TTY: a file to read answers from (testing)
   if ! { : <"$TTY"; } 2>/dev/null; then TTY=/dev/null; fi
 
+  export TB_AGENTS="${TB_AGENTS:-claude,codex}"
+  case "$TB_AGENTS" in
+    claude|claude,codex|codex,claude|codex|portable) ;;
+    *) echo "Unknown TB_AGENTS. Choose claude,codex, claude, codex or portable." >&2; return 1 ;;
+  esac
   start_log
   trap on_exit EXIT
   # A run that was killed can't clean up; remove what earlier runs left.
@@ -130,6 +136,16 @@ main() {
       fail "The onboarding file doesn't match its pinned checksum." "Nothing was changed by it. Tell an admin."
   fi
 
+  # Select from the authenticated recipe before either sign-in path runs.
+  if [[ $TB_AGENTS != *claude* ]]; then
+    sed -e 's/, "claude": "required"//' -e '/"type": "claudeCode"/d' "$file" > "$file.selected"
+    if grep -Eq '"(claude|claudeCode)"' "$file.selected"; then
+      fail "Could not prepare agent-specific onboarding."
+    fi
+    mv "$file.selected" "$file"
+  fi
+  note "Engineering guidelines: $TB_AGENTS. Existing installations migrate during standards setup."
+
   # ---- 3. gita onboard does the rest ----
   local args=(onboard "$file")
   [ -z "${TB_NAME:-}" ] || args+=(--name "$TB_NAME")
@@ -154,7 +170,7 @@ main() {
   [ "$rc" = 0 ] || return "$rc"
 
   # ---- 4. Optional: Figma for frontend work ----
-  if want_figma; then
+  if [[ $TB_AGENTS == *claude* ]] && want_figma; then
     if [ "$os" != macos ]; then
       note "Figma for frontend work is skipped: the Figma desktop app (which the bridge needs) isn't available on Linux."
     else
