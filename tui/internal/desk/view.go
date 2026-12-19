@@ -5,6 +5,7 @@ import (
 	"github.com/ThoughtBoxFinTechAI/dev-setup/tui/internal/gita"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -65,7 +66,7 @@ func (m *model) state(k string) (string, string) {
 	switch k {
 	case "standards":
 		if s.dirty {
-			return "Review changes", gold
+			return "Backup on update", gold
 		}
 		if s.legacy {
 			return "Migration ready", gold
@@ -222,6 +223,11 @@ func (m *model) View() string {
 		y := 7 + len(m.plan.tasks)
 		if m.confirm {
 			text(y, "Personal guidance and custom hooks stay in place.", muted)
+			for _, t := range m.plan.tasks {
+				if s.dirty && (t.mode == "full" || t.mode == "standards") {
+					text(y+1, "Your existing checkout will be backed up automatically.", gold)
+				}
+			}
 			hint = "Enter Apply changes    Esc Cancel"
 			if m.page == 6 {
 				hint = "Y Confirm removal    Esc Cancel"
@@ -441,6 +447,9 @@ func (m *model) View() string {
 			c = red
 		}
 		put(h-4, block("  ↵  Review selection  ", 23, canvas, c, true)+block("", cw-23, ink, canvas, false))
+	}
+	if m.busy && m.plan.backup != "" {
+		text(h-3, "Saved  ~/"+filepath.Base(filepath.Dir(m.plan.backup))+"/claude-standards", mint)
 	}
 	if m.note != "" && !m.busy && !m.confirm {
 		text(h-3, m.note, gold)

@@ -91,7 +91,7 @@ func probe(home string, demo, remote bool) snapshot {
 		s.branch = run("branch", "--show-current")
 		s.dirty = run("status", "--porcelain") != "" || s.branch != "main"
 		if s.dirty {
-			s.issues = append(s.issues, "Review standards branch or local changes")
+			s.issues = append(s.issues, "Local work detected · automatic backup on update")
 		}
 		latest := run("rev-parse", "--verify", "refs/remotes/origin/main")
 		if remote {

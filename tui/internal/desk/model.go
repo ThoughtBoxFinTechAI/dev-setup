@@ -4,6 +4,7 @@ import (
 	"fmt"
 	tea "github.com/charmbracelet/bubbletea"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -209,6 +210,18 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.plan.log = m.plan.log[1:]
 		}
 		return m, wait(m.plan.events)
+	case recoveryResult:
+		m.plan.prepared = true
+		m.plan.cancel = nil
+		m.plan.backup = v.backup
+		if v.backup != "" {
+			m.plan.log = append(m.plan.log, "Backup saved at "+v.backup)
+			recordAction(m.home, task{label: "Backup · " + filepath.Base(filepath.Dir(v.backup))}, true)
+		}
+		if v.err != nil {
+			return m, m.finish(v.err)
+		}
+		return m, m.next()
 	case result:
 		return m, m.finish(v.err)
 	case tea.MouseMsg:

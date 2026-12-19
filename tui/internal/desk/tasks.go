@@ -24,12 +24,14 @@ type task struct{ label, mode, agents, schedule string }
 type result struct{ err error }
 type line string
 type plan struct {
-	tasks   []task
-	at      int
-	results []string
-	log     []string
-	events  chan tea.Msg
-	cancel  context.CancelFunc
+	prepared bool
+	backup   string
+	tasks    []task
+	at       int
+	results  []string
+	log      []string
+	events   chan tea.Msg
+	cancel   context.CancelFunc
 }
 
 func (p *plan) running() bool          { return p.at < len(p.tasks) }
@@ -106,6 +108,17 @@ func (m *model) next() tea.Cmd {
 		return tea.Tick(350*time.Millisecond, func(time.Time) tea.Msg { return result{} })
 	}
 
+	if !m.plan.prepared && (t.mode == "standards" || t.mode == "full") {
+		home := m.home
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		m.plan.cancel = cancel
+		m.plan.log = append(m.plan.log, "Checking the standards checkout before updating…")
+		return func() tea.Msg {
+			defer cancel()
+			backup, err := recoverStandards(ctx, home, cloneMain)
+			return recoveryResult{backup, err}
+		}
+	}
 	if t.mode == "disconnect" {
 		home := m.home
 		return func() tea.Msg { return result{disconnect(home)} }
@@ -120,6 +133,16 @@ func (m *model) next() tea.Cmd {
 			return func() tea.Msg { return result{err} }
 		}
 		cmd = exec.CommandContext(ctx, bin, filepath.Join(m.dir, "thoughtbox-onboarding.json"))
+	} else if t.mode == "standards" && m.plan.backup != "" {
+		// The verified clone is already at origin/main. Do not require another
+		// network round trip after the original checkout has been moved.
+		root := filepath.Join(m.home, "claude-standards")
+		if runtime.GOOS == "windows" {
+			cmd = exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", filepath.Join(root, "setup.ps1"), "--apply-current", "--agents", t.agents)
+		} else {
+			cmd = exec.CommandContext(ctx, "bash", filepath.Join(root, "setup.sh"), "--apply-current", "--agents", t.agents)
+		}
+		cmd.Dir = root
 	} else if runtime.GOOS == "windows" {
 		cmd = exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", filepath.Join(m.dir, "install.ps1"))
 	} else {

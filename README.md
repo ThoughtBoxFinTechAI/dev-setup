@@ -32,9 +32,15 @@ Uninstall keeps your source checkouts, personal guidance, edited skills, Gita ac
 
 ### Returning developers
 
-Run the same command at the top of this page. Choose **Components** to update only selected agents. Review the proposed actions and daily schedule before applying. The installer upgrades a clean standards checkout on main before applying changes. Local edits and diverging commits are preserved. Pull application branches separately for tracked instructions and hook changes. Restart agent sessions to load new guidance.
+Run the same command at the top of this page. Choose **Components** to update only selected agents. Review the proposed actions and daily schedule before applying. The dashboard upgrades a clean standards checkout on main before applying changes. If the checkout has local edits, untracked files, a detached HEAD or a different branch, the dashboard prepares a clean copy of main and backs up the original automatically. No extra confirmation is needed. Pull application branches separately for tracked instructions and hook changes. Restart agent sessions to load new guidance.
 
 The verified executable is cached at `~/.thoughtbox/bin/tb-setup` (`tb-setup.exe` on Windows). Run it directly to reopen the dashboard. Set `TB_TUI=0` to use the plain menu. If the binary cannot be downloaded or verified, the installer falls back to the plain flow. Standard scripted invocations remain noninteractive with respect to component selection.
+
+### Recovering local standards work
+
+During an update or repair, the dashboard checks the replacement branch, origin, revision and installer files before moving the original directory. Look for **Saved** on the result screen or **Backup** in History. The original Git repository, staged edits, untracked and ignored files are under `~/claude-standards.backup-<timestamp>-<id>/claude-standards`. Open that checkout to resume your work. The new installation stays on main. Personal work is never replayed onto the installed version.
+
+If preparation fails, the original stays in place. If switching folders fails, the dashboard attempts to restore it and reports where the backup remains. Linked directories, additional worktrees, an unexpected origin and active Git locks require manual review. A clean main with unpublished commits still follows the fast-forward checks. Daily background jobs and the plain CLI do not move a developer's working copy.
 
 ### Daily updates
 
