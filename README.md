@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/ThoughtBoxFinTechAI/dev-setup/main/
 
 ## Full-screen developer dashboard
 
-On an interactive terminal the installer verifies and opens the [dashboard release](https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/tag/tui-v0.4.0). Guided setup opens on **Components** with your scheduled agents or detected integrations preselected. Choose tools, GitHub accounts and daily updates together. Press Enter to **Review**, Esc to edit or Enter to **Install**. Required sign-in steps appear automatically. On **Results**, Enter finishes and D opens the dashboard. D also opens the dashboard from Components. Choose **Select components** to return to guided setup.
+On an interactive terminal the installer verifies and opens the [dashboard release](https://github.com/ThoughtBoxFinTechAI/dev-setup/releases/tag/tui-v0.4.1). Guided setup opens on **Components** with your scheduled agents or detected integrations preselected. Choose tools, GitHub accounts and daily updates together. Press Enter to **Review**, Esc to edit or Enter to **Install**. Required sign-in steps appear automatically. On **Results**, Enter finishes and D opens the dashboard. D also opens the dashboard from Components. Choose **Select components** to return to guided setup.
 
 Use the arrow keys to navigate, Enter to open a page or review a plan, Space to select components, Esc to go back and Q to quit. The number keys jump directly to a page. Larger terminals show a navigation rail and status cards. The dashboard fits 54 × 20 and the account wizard needs 80 × 24.
 
