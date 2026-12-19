@@ -709,8 +709,8 @@ function Install-ThoughtBoxDevSetup {
   if ($Interactive -and ![Console]::IsOutputRedirected -and !$Dry -and !$env:CI -and
       !$env:TB_SETUP_MODE -and !$env:TB_AGENTS -and $env:TB_TUI -ne '0' -and
       $env:TB_SKIP_STANDARDS -ne '1' -and [Environment]::Is64BitOperatingSystem) {
-    $dashboardVersion = '0.3.0'
-    $expected = 'e402a34b69e70b94ac8c30541f9c2fca1c77b2dd0584e2818b9bcfa900928c84'
+    $dashboardVersion = '0.3.1'
+    $expected = 'f8a2621d47a3cfb450dbedc02a2a894c5fe6fcff4770680d5f852b3dda99ea42'
     $dir = Join-Path $HOME '.thoughtbox/bin'
     $binary = Join-Path $dir 'tb-setup.exe'
     $tempBinary = Join-Path $dir ('.dashboard-' + [guid]::NewGuid() + '.exe')
